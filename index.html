@@ -875,7 +875,7 @@ const now = () => Date.now();
 const clone = o => JSON.parse(JSON.stringify(o));
 const IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');
 const FINE = !!(window.matchMedia && matchMedia('(pointer:fine)').matches);
-const VERSION = '7.0.1';
+const VERSION = '7.0.2';
 const icon = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const mascot = (cls = '') => `<svg class="mascot ${cls}" viewBox="0 0 120 120" aria-hidden="true"><use href="#i-mascot"/></svg>`;
 const thDigits = s => str(s).replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50));
@@ -1197,7 +1197,7 @@ function httpError(status, info, o) {
   else if (status === 404 || /not found|does not exist|unknown model|invalid model|model_not_found|no endpoints/i.test(m)) t = `ไม่พบโมเดล "${o.model}" กด "เลือกโมเดล" ในหน้าตั้งค่าเพื่อดึงรายชื่อโมเดลที่ใช้ได้`;
   else if (status === 429 || /quota|rate limit|resource_exhausted/i.test(m)) { t = 'ใช้เกินลิมิตของคีย์นี้ (ส่งถี่เกินไปหรือโควตาวันนี้หมด) รอสักครู่แล้วลองใหม่ หรือเปลี่ยนโมเดล'; sub = 'minute'; }
   else if (status === 413 || /too long|context length|maximum context|too many tokens/i.test(m)) t = 'ข้อความยาวเกินที่โมเดลรับได้ ลด "ขนาดความจำบริบท" ในหน้าตั้งค่า';
-  else if (status >= 500) t = 'เซิร์ฟเวอร์ของผู้ให้บริการขัดข้องชั่วคราว ลองใหม่อีกครั้ง';
+  else if (status >= 500) { t = /high demand|overload|capacity|unavailable|try again later/i.test(all) ? `ตอนนี้มีคนใช้รุ่น ${o.model || 'นี้'} เยอะมาก เซิร์ฟเวอร์${p ? 'ของ ' + p.name + ' ' : 'ของผู้ให้บริการ'}รับไม่ทันชั่วคราว ไม่ใช่ปัญหาที่คีย์ รอสักครู่แล้วลองใหม่ หรือเปลี่ยนรุ่นในหน้าตั้งค่า` : 'เซิร์ฟเวอร์ของผู้ให้บริการขัดข้องชั่วคราว ไม่ใช่ปัญหาที่คีย์ ลองใหม่อีกครั้ง'; sub = 'busy'; }
   else t = 'ผู้ให้บริการตอบกลับด้วยข้อผิดพลาด';
   return new AppError(t, 'http', {status, sub, detail: (status ? 'HTTP ' + status + ': ' : '') + m.slice(0, 400)});
 }
@@ -1258,11 +1258,20 @@ async function readResponse(res, o) {
   }
   return {text, finish: str(finish), blocked};
 }
+const BUSY_STATUS = new Set([500, 502, 503, 504, 529]);
+const napFor = (ms, signal) => new Promise((res, rej) => {
+  const ab = () => { const e = new Error('aborted'); e.name = 'AbortError'; return e; };
+  if (signal && signal.aborted) return rej(ab());
+  const on = () => { clearTimeout(t); rej(ab()); };
+  const t = setTimeout(() => { if (signal) signal.removeEventListener('abort', on); res(); }, ms);
+  if (signal) signal.addEventListener('abort', on, {once: true});
+});
 async function callFetch(o) {
   const key = o.prov.id + '|' + o.model;
   const cached = dropCache[key] || (dropCache[key] = new Set());
   const drops = new Set(cached);
-  let maxTok = o.maxTokens;
+  let maxTok = o.maxTokens, busy = 0;
+  const busyMax = o.busyTries == null ? 2 : o.busyTries;
   for (let attempt = 0; attempt < 5; attempt++) {
     const req = buildRequest(o, drops, maxTok);
     let res;
@@ -1271,6 +1280,12 @@ async function callFetch(o) {
     if (res.ok) return readResponse(res, o);
     const raw = await res.text().catch(() => '');
     const info = parseErr(raw);
+    if (BUSY_STATUS.has(res.status) && busy < busyMax) { /* เซิร์ฟเวอร์คนแน่นชั่วคราว รอแล้วลองซ้ำ */
+      busy++; attempt--;
+      const ra = parseFloat(res.headers.get('retry-after'));
+      await napFor(ra > 0 && ra <= 8 ? ra * 1000 : busy === 1 ? 1500 : 4000, o.signal);
+      continue;
+    }
     if ((res.status === 400 || res.status === 422) && attempt < 4) {
       const bad = pickBadParam(info, req.optional);
       if (bad === '__max' && maxTok > 300) { maxTok = Math.max(256, Math.floor(maxTok / 2)); continue; }
@@ -1322,19 +1337,23 @@ async function generate(o) {
   let res;
   try { res = prov.kind === 'sample' ? await callSample(call) : await callFetch(call); }
   catch (e) {
-    const gone = modelGone(e), nofree = prov.kind === 'gemini' && !!e && e.sub === 'nofree';
-    if (o.model || prov.baseEdit || (!gone && !nofree)) throw e;
+    const gem = prov.kind === 'gemini', gone = modelGone(e), nofree = gem && !!e && e.sub === 'nofree', busy = gem && !!e && e.sub === 'busy';
+    if (o.model || prov.baseEdit || (!gone && !nofree && !busy)) throw e;
     const def = prov.def ? fixModel(prov, prov.def) : '';
-    const cands = [...new Set(nofree ? GEM_FREE : [def, ...(prov.kind === 'gemini' ? GEM_FREE : [])])].filter(x => x && x !== model).slice(0, 2);
+    const cands = [...new Set(nofree || busy ? GEM_FREE : [def, ...(gem ? GEM_FREE : [])])].filter(x => x && x !== model).slice(0, 2);
     let used = '';
     for (const alt of cands) {
-      try { res = await callFetch({...call, model: alt}); used = alt; break; }
-      catch (e2) { if ((e2 && e2.name === 'AbortError') || !(modelGone(e2) || (e2 && e2.sub === 'nofree'))) throw e2; }
+      try { res = await callFetch({...call, model: alt, busyTries: 1}); used = alt; break; }
+      catch (e2) { if ((e2 && e2.name === 'AbortError') || !(modelGone(e2) || (e2 && (e2.sub === 'nofree' || e2.sub === 'busy')))) throw e2; }
     }
     if (!used) throw e;
-    const c = pcfg(prov.id), keep = used === def ? '' : used;
-    if (str(c.model).trim() !== keep) { c.model = keep; saveSettings(); }
-    toast(nofree ? `รุ่น ${model} ต้องเปิดการชำระเงินก่อน เลยสลับไปใช้ ${used} ที่ใช้ฟรีได้ให้แล้ว` : `รุ่น ${model} ใช้ไม่ได้แล้ว (ผู้ให้บริการอาจปลดรุ่นนี้) เปลี่ยนไปใช้ ${used} ให้อัตโนมัติ`, 7000);
+    res.model = used;
+    if (busy) { if (!tmp.busyNoted) { tmp.busyNoted = true; toast(`ตอนนี้ ${model} มีคนใช้เยอะ แอปเลยให้ ${used} ตอบแทนชั่วคราว`, 6000); } }
+    else {
+      const c = pcfg(prov.id), keep = used === def ? '' : used;
+      if (str(c.model).trim() !== keep) { c.model = keep; saveSettings(); }
+      toast(nofree ? `รุ่น ${model} ต้องเปิดการชำระเงินก่อน เลยสลับไปใช้ ${used} ที่ใช้ฟรีได้ให้แล้ว` : `รุ่น ${model} ใช้ไม่ได้แล้ว (ผู้ให้บริการอาจปลดรุ่นนี้) เปลี่ยนไปใช้ ${used} ให้อัตโนมัติ`, 7000);
+    }
   }
   const reason = res.blocked || res.finish;
   if (!res.text.trim()) {
@@ -7634,7 +7653,7 @@ async function testProv(id) {
     const mine = str(pcfg(id).model).trim();
     const res = await generate({prov: p, model: mine ? modelOf(p) : undefined, system: 'This is a connection test. Reply with one short Thai word only.', messages: [{role: 'user', content: 'ตอบคำว่า "พร้อม" คำเดียว'}], stream: false, maxTokens: 60});
     const pm = $('#pm-' + id); if (pm && pm.value !== str(pcfg(id).model)) pm.value = str(pcfg(id).model);
-    setStat('เชื่อมต่อสำเร็จ · ' + (p.kind === 'sample' ? 'Claude' : modelOf(p)) + ' ตอบว่า "' + plain(res.text).slice(0, 30) + '"', 'ok');
+    setStat('เชื่อมต่อสำเร็จ · ' + (p.kind === 'sample' ? 'Claude' : res.model || modelOf(p)) + ' ตอบว่า "' + plain(res.text).slice(0, 30) + '"', 'ok');
   } catch (e) { setStat(e.message + (e.detail ? ' · ' + str(e.detail).slice(0, 200) : ''), 'bad'); }
 }
 async function pickModel(id) {
