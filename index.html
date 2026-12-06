@@ -199,6 +199,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:30px}
 .card.add small{color:var(--mut);font-size:13px}
 .badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;line-height:1;padding:5px 9px;border-radius:99px;background:var(--bg3);color:var(--ink);white-space:nowrap}
 .badge.a{background:#e0245e;color:#fff}
+.badge.g{background:#15803d;color:#fff}
 .badge.t{background:#f5a524;color:#241500}
 .badge.k{background:rgba(10,6,26,.55);color:#fff}
 .badge.c{background:color-mix(in srgb,var(--cc) 18%,var(--bg2));color:var(--ink);border:1px solid color-mix(in srgb,var(--cc) 45%,transparent)}
@@ -483,6 +484,7 @@ body.novel .chat .m.u .bd .q{color:var(--ink)}
 .mlist{max-height:55vh;overflow-y:auto;display:grid;gap:2px;margin-top:10px}
 .mlist button{text-align:left;border:0;background:none;padding:10px 12px;border-radius:12px;font-size:15px;overflow-wrap:anywhere;color:var(--ink)}
 .mlist button:hover{background:var(--bg3)}
+.mt{display:inline-block;margin-left:8px;font-size:11px;font-weight:700;line-height:1.3;padding:2px 7px;border-radius:99px;background:var(--bg3);color:var(--ink);vertical-align:1px}.mt.f{background:#15803d;color:#fff}
 .mlist button.on{background:var(--accw);color:var(--acc);font-weight:600}
 #toasts{position:fixed;left:0;right:0;bottom:calc(96px + env(safe-area-inset-bottom));z-index:70;display:grid;justify-items:center;gap:8px;padding:0 16px;pointer-events:none}
 body.in-chat #toasts{bottom:calc(86px + env(safe-area-inset-bottom))}
@@ -873,7 +875,7 @@ const now = () => Date.now();
 const clone = o => JSON.parse(JSON.stringify(o));
 const IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');
 const FINE = !!(window.matchMedia && matchMedia('(pointer:fine)').matches);
-const VERSION = '7.0';
+const VERSION = '7.0.1';
 const icon = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const mascot = (cls = '') => `<svg class="mascot ${cls}" viewBox="0 0 120 120" aria-hidden="true"><use href="#i-mascot"/></svg>`;
 const thDigits = s => str(s).replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50));
@@ -985,8 +987,8 @@ const DEFAULT_SETTINGS = {
 const PROVIDERS = [
   {id: 'claude', name: 'Claude ในตัว', kind: 'sample', builtin: true, adultCap: 'suggestive', desc: 'ใช้ได้เมื่อเปิดแอปภายใน Claude ไม่ต้องใช้คีย์ ใช้สิทธิ์จากบัญชี Claude ของคุณ',
     policy: 'ตามนโยบายของ Claude ฉากทางเพศจะถูกลดเป็นระดับชี้นำแล้วตัดฉาก'},
-  {id: 'gemini', name: 'Google Gemini', kind: 'gemini', search: 'gemini', searchDef: 'gemini-3.5-flash-lite', searchAlt: ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-4-hydrogen'], adultCap: 'suggestive', keyUrl: 'https://aistudio.google.com/apikey', def: 'gemini-flash-latest',
-    models: ['gemini-flash-latest', 'gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-pro-preview'], desc: 'สมัครฟรีที่ Google AI Studio มีโควตาใช้ฟรีรายวัน เหมาะสำหรับเริ่มต้น',
+  {id: 'gemini', name: 'Google Gemini', kind: 'gemini', search: 'gemini', searchDef: 'gemini-3.5-flash-lite', searchAlt: ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-4-hydrogen'], adultCap: 'suggestive', keyUrl: 'https://aistudio.google.com/apikey', def: 'gemini-3.8-flash', free: true,
+    models: ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-4-argon', 'gemini-3.1-pro-preview'], desc: 'สมัครฟรีที่ Google AI Studio ไม่ต้องผูกบัตร มีโควตาใช้ฟรีรายวัน เหมาะสำหรับเริ่มต้น',
     policy: 'นโยบายของ Google ห้ามเนื้อหาทางเพศโจ่งแจ้ง แอปจะลดฉากทางเพศเป็นระดับชี้นำให้อัตโนมัติ ความรุนแรงและสยองขวัญเล่นได้ตามระดับที่ตั้ง',
     searchNote: 'ค้นเว็บด้วย gemini-3.5-flash-lite เป็นค่าเริ่มต้น ถ้ารุ่นนั้นใช้ไม่ได้หรือโควตาหมด แอปจะลองรุ่นอื่นให้เอง บัญชีฟรีค้นเว็บได้จำนวนจำกัด'},
   {id: 'openai', name: 'OpenAI (GPT)', kind: 'openai', search: 'responses', base: 'https://api.openai.com/v1', keyUrl: 'https://platform.openai.com/api-keys', def: 'gpt-6.2-sol',
@@ -997,7 +999,7 @@ const PROVIDERS = [
     policy: 'นโยบายของ Anthropic ห้ามเนื้อหาทางเพศโจ่งแจ้ง แอปจะลดฉากทางเพศเป็นระดับชี้นำให้อัตโนมัติ',
     searchNote: 'การค้นเว็บต้องให้ผู้ดูแลบัญชีเปิดใช้ใน Claude Console ก่อน'},
   {id: 'xai', name: 'xAI (Grok)', kind: 'openai', search: 'responses', adult: true, base: 'https://api.x.ai/v1', keyUrl: 'https://console.x.ai', def: 'grok-4.7',
-    models: ['grok-4.7', 'grok-4.6', 'grok-4.3'], desc: 'โมเดล Grok ฉลาดและเปิดกว้างเรื่องเนื้อหาผู้ใหญ่ ค้นเว็บได้ เหมาะเป็น AI สำหรับเรื่อง 18+',
+    models: ['grok-4.7', 'grok-4.6', 'grok-4.3'], desc: 'โมเดล Grok ฉลาดและเปิดกว้างเรื่องเนื้อหาผู้ใหญ่ ค้นเว็บได้ เหมาะเป็น AI สำหรับเรื่อง 18+ ต้องเติมเครดิตที่ console.x.ai ก่อนใช้',
     policy: 'เงื่อนไขของ xAI ยอมรับเนื้อหาผู้ใหญ่ แต่ห้ามเนื้อหาทางเพศของเด็กและห้ามภาพหรือเนื้อหาทางเพศของบุคคลจริง'},
   {id: 'featherless', name: 'Featherless (โมเดลเปิด)', kind: 'openai', adult: true, base: 'https://api.featherless.ai/v1', keyUrl: 'https://featherless.ai/account/api-keys', def: '', models: [],
     desc: 'รวมโมเดลโอเพนซอร์สหลายพันตัว รวมถึงโมเดลโรลเพลย์แบบไม่เซ็นเซอร์ จ่ายรายเดือนแบบเหมา ไม่เก็บบันทึกแชท',
@@ -1118,13 +1120,14 @@ function buildRequest(o, drops, maxTok) {
   return {url: p.base + '/messages', headers, body, optional: opt};
 }
 function parseErr(raw) {
+  const r = str(raw).slice(0, 4000);
   try {
     const j = JSON.parse(raw), e = Array.isArray(j) ? j[0] && j[0].error : j.error;
-    if (e && typeof e === 'object') return {message: str(e.message || e.status || JSON.stringify(e)), param: str(e.param || ''), type: str(e.type || e.status || '')};
-    if (typeof e === 'string') return {message: e, param: '', type: ''};
-    if (j.message) return {message: str(j.message), param: '', type: ''};
+    if (e && typeof e === 'object') return {message: str(e.message || e.status || JSON.stringify(e)), param: str(e.param || ''), type: str(e.type || e.status || ''), code: str(e.code || ''), raw: r};
+    if (typeof e === 'string') return {message: e, param: '', type: '', code: str(j.code || ''), raw: r};
+    if (j.message) return {message: str(j.message), param: '', type: '', code: str(j.code || ''), raw: r};
   } catch (x) {}
-  return {message: str(raw).slice(0, 400), param: '', type: ''};
+  return {message: str(raw).slice(0, 400), param: '', type: '', code: '', raw: r};
 }
 function pickBadParam(info, optional) {
   const msg = (info.message + ' ' + info.param).toLowerCase();
@@ -1135,19 +1138,68 @@ function pickBadParam(info, optional) {
   if (/max_tokens|max_output_tokens|maxoutputtokens|max tokens|output tokens/.test(msg)) return '__max';
   return optional.length ? '*' : null;
 }
+/* ===== แปลข้อผิดพลาดของผู้ให้บริการเป็นภาษาคน ===== */
+const GEM_FREE = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite']; /* รุ่นที่มีโควตาฟรี เรียงตามลำดับที่แอปจะสลับไปใช้ (ธ.ค. 2026) */
+const GEM_FREE_SET = new Set([...GEM_FREE, 'gemini-3.6-flash', 'gemini-3.1-flash-lite']);
+const GEM_PAID_SET = new Set(['gemini-4-argon', 'gemini-4-carbon', 'gemini-4-neon', 'gemini-3.1-pro-preview']);
+const gemTag = (p, m) => p.kind !== 'gemini' ? '' : GEM_FREE_SET.has(m) ? '<small class="mt f">ฟรี</small>' : GEM_PAID_SET.has(m) ? '<small class="mt">ต้องจ่าย</small>' : '';
+const CREDIT_HELP = {
+  openai: ['OpenAI', 'platform.openai.com › Settings › Billing (ขั้นต่ำ 5 ดอลลาร์)', 'ค่า API คิดแยกจากแพ็กเกจ ChatGPT Plus'],
+  anthropic: ['Claude API', 'console.anthropic.com › Billing', 'ค่า API คิดแยกจากแพ็กเกจ Claude Pro'],
+  xai: ['xAI', 'console.x.ai › Billing', 'ค่า API คิดแยกจากแพ็กเกจในแอป Grok'],
+  deepseek: ['DeepSeek', 'platform.deepseek.com › Top up', ''],
+  openrouter: ['OpenRouter', 'openrouter.ai › Credits', ''],
+  novelai: ['NovelAI', 'novelai.net (ต้องมีแพ็กเกจสมาชิก)', ''],
+  featherless: ['Featherless', 'featherless.ai (ต้องมีแพ็กเกจรายเดือน)', '']
+};
+const CREDIT_RE = /insufficient[ _-]?(quota|balance|credits?|funds)|credit[ _-]?balance|no credits|credits? (remaining|exhausted|left)|any credits|(purchase|buy|add|top[ -]?up)( more)? credits|used all (of )?(your |the )?(available )?credits|spending limit|billing|payment required|balance is too low|exceeded your current quota/i;
+const RATE_RE = /rate[ _-]?limit|too many requests|requests per (min|minute|day)|tokens per (min|minute)|please try again in|slow down/i;
+function retrySecs(s) {
+  const m = /retry in\s*([\d.]+)\s*(ms|s)\b/i.exec(s) || /"retryDelay"\s*:\s*"([\d.]+)(s)"/.exec(s);
+  return m ? (m[2] === 'ms' ? +m[1] / 1000 : +m[1]) : 0;
+}
+function clockAt(ms) { try { return new Date(ms).toLocaleTimeString('th-TH', {hour: '2-digit', minute: '2-digit'}) + ' น.'; } catch (e) { return ''; } }
+function ptMidnightAt() { /* โควตารายวันของ Gemini รีเซ็ตตอนเที่ยงคืนเวลาแปซิฟิก */
+  try {
+    const now = Date.now(), parts = new Intl.DateTimeFormat('en-US', {timeZone: 'America/Los_Angeles', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit'}).formatToParts(new Date(now));
+    const g = t => +((parts.find(x => x.type === t) || {}).value || 0);
+    return now + (86400 - (g('hour') % 24) * 3600 - g('minute') * 60 - g('second')) * 1000;
+  } catch (e) { return 0; }
+}
+function gemQuota(m, raw, model) {
+  const all = m + '\n' + raw, nm = model || 'นี้';
+  if (/limit:\s*0\b/.test(all) || /"quotaValue"\s*:\s*"0"/.test(all)) return {t: `รุ่น ${nm} ไม่มีโควตาฟรี ต้องเปิดการชำระเงินในบัญชี Google ก่อน ถ้าใช้คีย์ฟรี ให้เปลี่ยนเป็นรุ่นที่ใช้ฟรีได้ เช่น ${GEM_FREE.slice(0, 2).join(' หรือ ')}`, sub: 'nofree'};
+  if (/prepa(y|id)|credits? (balance|exhausted|depleted)|out of credits/i.test(all) && !/free_?tier/i.test(all)) return {t: 'เครดิตแบบเติมเงินของบัญชี Google นี้หมดแล้ว เติมได้ที่ AI Studio › Billing หรือใช้คีย์จากโปรเจกต์ที่ไม่ได้เปิดการชำระเงินเพื่อใช้โควตาฟรี', sub: 'credit'};
+  const sec = retrySecs(all);
+  if (/PerDay|per[ _-]?day/i.test(all) || sec > 900) {
+    const at = sec > 900 ? Date.now() + sec * 1000 : ptMidnightAt();
+    return {t: `โควตาฟรีของรุ่น ${nm} สำหรับวันนี้หมดแล้ว${at ? ' จะใช้ได้อีกครั้งราว ' + clockAt(at) : ''} ระหว่างนี้เปลี่ยนไปใช้รุ่นอื่นของ Gemini ได้ เพราะแต่ละรุ่นมีโควตาแยกกัน`, sub: 'day'};
+  }
+  if (/spend/i.test(all)) return {t: 'ใช้จ่ายถึงเพดานต่อ 10 นาทีของบัญชี Google แล้ว รอสักครู่แล้วลองใหม่', sub: 'spend'};
+  return {t: `ส่งถี่เกินโควตาต่อนาทีของ Gemini ${sec ? 'รออีกราว ' + Math.max(1, Math.ceil(sec)) + ' วินาที' : 'รอราว 1 นาที'} แล้วลองใหม่ หรือเปลี่ยนรุ่นในหน้าตั้งค่า เพราะแต่ละรุ่นมีโควตาแยกกัน`, sub: 'minute'};
+}
+function creditMsg(p) {
+  if (p && p.kind === 'gemini') return 'บัญชี Google ของคีย์นี้ต้องเปิดหรือเติมเงินในส่วน Billing ของ AI Studio ก่อน หรือใช้รุ่นที่มีโควตาฟรี เช่น ' + GEM_FREE[0];
+  const h = p && CREDIT_HELP[p.id];
+  if (!h) return 'เครดิตในบัญชีผู้ให้บริการไม่พอ เติมเงินที่เว็บผู้ให้บริการ หรือใช้ Google Gemini ซึ่งมีโควตาใช้ฟรีรายวันแทน';
+  return `บัญชี ${h[0]} ยังไม่มีเครดิตหรือเครดิตหมดแล้ว${h[2] ? ' (' + h[2] + ')' : ''} เติมเงินได้ที่ ${h[1]} หรือใช้ Google Gemini ซึ่งมีโควตาใช้ฟรีรายวันแทน โดยใส่คีย์ Gemini แล้วกด "ใช้เป็น AI หลัก" และ "ใช้หาข้อมูล"`;
+}
 function httpError(status, info, o) {
-  const m = info.message || '';
-  let t;
+  const m = info.message || '', raw = info.raw || '', all = m + '\n' + raw, p = o && o.prov, kind = p ? p.kind : '', ct = (info.code || '') + ' ' + (info.type || '');
+  let t, sub = '';
   if (status === 401 || /api key not valid|invalid api key|incorrect api key|invalid x-api-key|unauthori[sz]ed|authentication/i.test(m)) t = 'คีย์ API ไม่ถูกต้อง หรือหมดอายุ ตรวจคีย์ในหน้าตั้งค่าอีกครั้ง';
-  else if (status === 402 || /insufficient|credit balance|billing|payment|balance is too low/i.test(m)) t = 'เครดิตในบัญชีผู้ให้บริการไม่พอ เติมเงินที่เว็บผู้ให้บริการ หรือเปลี่ยนไปใช้เจ้าอื่น';
+  else if (kind === 'gemini' && (status === 429 || /RESOURCE_EXHAUSTED/.test(all))) ({t, sub} = gemQuota(m, raw, o.model));
+  else if (kind === 'gemini' && /location is not supported/i.test(m)) t = 'พื้นที่ที่คุณใช้งานอยู่ยังใช้ Gemini แบบฟรีไม่ได้ ต้องผูกบัญชีชำระเงินใน AI Studio ก่อน';
+  else if (p && p.id === 'openrouter' && /free-models-per-day/i.test(m)) { t = 'โควตาโมเดลฟรีของ OpenRouter สำหรับวันนี้หมดแล้ว รอพรุ่งนี้ หรือเติมเครดิตเพื่อเพิ่มโควตาต่อวัน'; sub = 'day'; }
+  else if (status !== 402 && RATE_RE.test(m) && !/insufficient_quota|credit_balance|billing/i.test(ct)) { t = 'ส่งถี่เกินลิมิตของคีย์นี้ รอสักครู่แล้วลองใหม่'; sub = 'minute'; }
+  else if (status === 402 || CREDIT_RE.test(m) || /insufficient_quota|credit_balance|billing/i.test(ct)) { t = creditMsg(p); sub = 'credit'; }
   else if (status === 403) t = 'คีย์นี้ไม่มีสิทธิ์ใช้โมเดลหรือบริการนี้ (บางโมเดลต้องยืนยันบัญชีหรือเปิดการชำระเงินก่อน)';
   else if (status === 404 || /not found|does not exist|unknown model|invalid model|model_not_found|no endpoints/i.test(m)) t = `ไม่พบโมเดล "${o.model}" กด "เลือกโมเดล" ในหน้าตั้งค่าเพื่อดึงรายชื่อโมเดลที่ใช้ได้`;
-  else if (status === 429 || /quota|rate limit|resource_exhausted/i.test(m)) t = 'ใช้เกินลิมิตของคีย์นี้ (ส่งถี่เกินไปหรือโควตาวันนี้หมด) รอสักครู่แล้วลองใหม่ หรือเปลี่ยนโมเดล';
+  else if (status === 429 || /quota|rate limit|resource_exhausted/i.test(m)) { t = 'ใช้เกินลิมิตของคีย์นี้ (ส่งถี่เกินไปหรือโควตาวันนี้หมด) รอสักครู่แล้วลองใหม่ หรือเปลี่ยนโมเดล'; sub = 'minute'; }
   else if (status === 413 || /too long|context length|maximum context|too many tokens/i.test(m)) t = 'ข้อความยาวเกินที่โมเดลรับได้ ลด "ขนาดความจำบริบท" ในหน้าตั้งค่า';
   else if (status >= 500) t = 'เซิร์ฟเวอร์ของผู้ให้บริการขัดข้องชั่วคราว ลองใหม่อีกครั้ง';
   else t = 'ผู้ให้บริการตอบกลับด้วยข้อผิดพลาด';
-  if (status === 429 && o && o.prov && o.prov.kind === 'gemini') t += ' หรือเปลี่ยนรุ่นในหน้าตั้งค่า เพราะแต่ละรุ่นของ Gemini มีโควตาฟรีแยกกัน';
-  return new AppError(t, 'http', {status, detail: (status ? 'HTTP ' + status + ': ' : '') + m.slice(0, 400)});
+  return new AppError(t, 'http', {status, sub, detail: (status ? 'HTTP ' + status + ': ' : '') + m.slice(0, 400)});
 }
 function netError(e) {
   if (IN_CLAUDE) return new AppError('หน้านี้เปิดอยู่ภายใน Claude ซึ่งไม่อนุญาตให้ต่อ AI ภายนอกด้วยคีย์ เลือก "Claude ในตัว" ในหน้าตั้งค่า หรือเปิดเว็บไซต์ของคุณเอง', 'csp');
@@ -1270,12 +1322,19 @@ async function generate(o) {
   let res;
   try { res = prov.kind === 'sample' ? await callSample(call) : await callFetch(call); }
   catch (e) {
-    const alt = !o.model && modelGone(e) && prov.def && !prov.baseEdit && fixModel(prov, prov.def) !== model ? fixModel(prov, prov.def) : '';
-    if (!alt) throw e;
-    res = await callFetch({...call, model: alt});
-    const c = pcfg(prov.id);
-    if (str(c.model).trim()) { c.model = ''; saveSettings(); }
-    toast(`รุ่น ${model} ใช้ไม่ได้แล้ว (ผู้ให้บริการอาจปลดรุ่นนี้) เปลี่ยนไปใช้ ${alt} ให้อัตโนมัติ`, 6000);
+    const gone = modelGone(e), nofree = prov.kind === 'gemini' && !!e && e.sub === 'nofree';
+    if (o.model || prov.baseEdit || (!gone && !nofree)) throw e;
+    const def = prov.def ? fixModel(prov, prov.def) : '';
+    const cands = [...new Set(nofree ? GEM_FREE : [def, ...(prov.kind === 'gemini' ? GEM_FREE : [])])].filter(x => x && x !== model).slice(0, 2);
+    let used = '';
+    for (const alt of cands) {
+      try { res = await callFetch({...call, model: alt}); used = alt; break; }
+      catch (e2) { if ((e2 && e2.name === 'AbortError') || !(modelGone(e2) || (e2 && e2.sub === 'nofree'))) throw e2; }
+    }
+    if (!used) throw e;
+    const c = pcfg(prov.id), keep = used === def ? '' : used;
+    if (str(c.model).trim() !== keep) { c.model = keep; saveSettings(); }
+    toast(nofree ? `รุ่น ${model} ต้องเปิดการชำระเงินก่อน เลยสลับไปใช้ ${used} ที่ใช้ฟรีได้ให้แล้ว` : `รุ่น ${model} ใช้ไม่ได้แล้ว (ผู้ให้บริการอาจปลดรุ่นนี้) เปลี่ยนไปใช้ ${used} ให้อัตโนมัติ`, 7000);
   }
   const reason = res.blocked || res.finish;
   if (!res.text.trim()) {
@@ -1304,7 +1363,7 @@ async function fetchModels(p) {
     }
   } catch (e) { throw netError(e); }
   const raw = await res.text();
-  if (!res.ok) throw httpError(res.status, parseErr(raw), {model: modelOf(p)});
+  if (!res.ok) throw httpError(res.status, parseErr(raw), {model: modelOf(p), prov: p});
   let j; try { j = JSON.parse(raw); } catch (e) { throw new AppError('อ่านรายชื่อโมเดลไม่ได้', 'parse'); }
   let ids;
   if (p.kind === 'gemini') ids = (j.models || []).filter(m => !m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent')).map(m => str(m.name).replace(/^models\//, ''));
@@ -3253,9 +3312,9 @@ function aniMediaSummary(m, spoilers) {
 const searchCapable = p => !!(p && p.search && provReady(p) && !IN_CLAUDE);
 function researchError(status, info, prov, model) {
   const m = info.message || '';
-  if (prov.search === 'gemini' && (status === 429 || /quota|exhausted/i.test(m))) return new AppError(`โควตาค้นเว็บของ Gemini หมด หรือโมเดล ${model} ค้นเว็บได้เฉพาะบัญชีที่เปิดการชำระเงิน ตั้ง "โมเดลสำหรับดึงข้อมูลต้นฉบับ" เป็น gemini-2.5-flash-lite (ฟรี 500 ครั้งต่อวัน) ในหน้าตั้งค่า`, 'quota', {status, detail: m.slice(0, 300)});
+  if (prov.search === 'gemini' && (status === 429 || /quota|exhausted/i.test(m))) return new AppError(`โควตาค้นเว็บของ Gemini หมด หรือรุ่น ${model} ค้นด้วย Google ได้เฉพาะบัญชีที่เปิดการชำระเงิน (บัญชีฟรีค้นเว็บได้จำกัด) รอสักครู่แล้วลองใหม่ หรือตั้ง "โมเดลสำหรับดึงข้อมูลต้นฉบับ" เป็นรุ่นอื่นในหน้าตั้งค่า`, 'quota', {status, detail: m.slice(0, 300)});
   if (prov.search === 'anthropic' && /web.?search/i.test(m)) return new AppError('บัญชี Anthropic นี้ยังใช้การค้นเว็บไม่ได้ ให้ผู้ดูแลบัญชีเปิดใน Claude Console ก่อน หรือเลือก AI อื่นสำหรับค้นข้อมูล', 'nosearch', {status, detail: m.slice(0, 300)});
-  const e = httpError(status, info, {model});
+  const e = httpError(status, info, {model, prov});
   if (status === 400 && /tool|web_search|google_search/i.test(m)) e.message = `โมเดล ${model} ใช้เครื่องมือค้นเว็บไม่ได้ ลองเลือกโมเดลอื่นสำหรับค้นข้อมูล`;
   return e;
 }
@@ -6397,7 +6456,7 @@ function provHTML(p, ap) {
       <p class="hint">${sampleApi ? 'พร้อมใช้ ครั้งแรกจะมีหน้าต่างขออนุญาตจาก Claude' : (tmp.sampleChecked ? 'หน้านี้ใช้ Claude ในตัวไม่ได้' : 'กำลังเชื่อมต่อ…')} ใช้โควตาจากบัญชี Claude ของคนที่เปิด</p></div>`;
   } else {
     const list = [...new Set([...(tmp.models[p.id] || p.models), ...picksModels(p.id)])];
-    body = `${p.id === 'gemini' ? `<p class="hint">วิธีรับคีย์ฟรี: เข้า aistudio.google.com/apikey ล็อกอินด้วยบัญชี Google กด Create API key แล้วคัดลอกมาวางด้านล่าง</p>` : ''}
+    body = `${p.id === 'gemini' ? `<p class="hint">วิธีรับคีย์ฟรี: เข้า aistudio.google.com/apikey ล็อกอินด้วยบัญชี Google กด Create API key แล้วคัดลอกมาวางด้านล่าง ไม่ต้องผูกบัตร</p><p class="hint" id="gem-free">รุ่นที่ใช้ฟรีได้: ${GEM_FREE.join(', ')} · รุ่น Gemini 4 Carbon, Neon, Argon และ 3.1 Pro ต้องเปิดการชำระเงินในบัญชี Google ก่อน</p>` : ''}
       ${p.baseEdit ? `<div class="fld" style="margin:0"><label for="pb-${p.id}">Base URL</label><input type="url" id="pb-${p.id}" data-p="${p.id}" data-pk="base" value="${esc(c.base || '')}" placeholder="${esc(p.base || 'https://api.example.com/v1')}" autocomplete="off" spellcheck="false"><p class="hint">${p.id === 'local' ? 'เว้นว่าง = ' + esc(p.base) + ' (Ollama) · LM Studio ใช้ http://localhost:1234/v1 · KoboldCpp ใช้ http://localhost:5001/v1' : 'ส่วนของ URL ก่อน /chat/completions'}</p></div>` : ''}
       <div class="fld" style="margin:0"><label for="pk-${p.id}">API key${p.noKey ? ' (ไม่บังคับ)' : ''}</label><div class="keyrow"><input type="password" id="pk-${p.id}" data-p="${p.id}" data-pk="key" value="${esc(c.key || '')}" placeholder="วางคีย์ที่นี่" autocomplete="off" spellcheck="false"><button class="ib" data-act="key-eye" data-id="pk-${p.id}" aria-label="แสดงหรือซ่อนคีย์">${icon('eye')}</button></div>
         ${p.keyUrl ? `<p class="hint">สร้างคีย์ได้ที่ <a href="${esc(p.keyUrl)}" target="_blank" rel="noopener">${esc(p.keyUrl.replace(/^https:\/\//, ''))}</a></p>` : ''}</div>
@@ -6411,7 +6470,7 @@ function provHTML(p, ap) {
   const isAd = S.settings.adultProvider === p.id, isRs = S.settings.researchProvider === p.id;
   body += `<div class="row">${act ? '<span class="badge c">AI หลัก</span>' : `<button class="btn sm pri" data-act="use-prov" data-id="${p.id}">ใช้เป็น AI หลัก</button>`}${p.kind !== 'sample' && !p.adultCap ? (isAd ? '<span class="badge a">AI สำหรับเรื่อง 18+</span>' : `<button class="btn sm" data-act="use-adult" data-id="${p.id}">ใช้กับเรื่อง 18+</button>`) : ''}${p.search ? (isRs ? '<span class="badge c">AI หาข้อมูล</span>' : `<button class="btn sm" data-act="use-research" data-id="${p.id}">${icon('search')}ใช้หาข้อมูล</button>`) : ''}<button class="btn sm" data-act="test-prov" data-id="${p.id}">${icon('plug')}ทดสอบการเชื่อมต่อ</button></div><p class="stat ${stat ? stat.cls : ''}" id="ts-${p.id}" style="margin:0">${stat ? esc(stat.t) : ''}</p>`;
   const tags = [act ? '<span class="badge c">หลัก</span>' : '', isAd ? '<span class="badge a">18+</span>' : '', isRs ? '<span class="badge c">หาข้อมูล</span>' : ''].join('');
-  return `<details class="prov ${act ? 'act' : ''}" data-prov="${p.id}" ${open ? 'open' : ''}><summary><span class="dot ${ready ? 'ok' : ''}" aria-hidden="true"></span><span class="pt"><b>${esc(p.name)}${p.adult ? ' <span class="badge">อนุญาตเนื้อหาผู้ใหญ่</span>' : ''}</b><small>${esc(p.desc)}</small></span>${tags}</summary><div class="pb">${body}</div></details>`;
+  return `<details class="prov ${act ? 'act' : ''}" data-prov="${p.id}" ${open ? 'open' : ''}><summary><span class="dot ${ready ? 'ok' : ''}" aria-hidden="true"></span><span class="pt"><b>${esc(p.name)}${p.free ? ' <span class="badge g">ใช้ฟรีได้</span>' : ''}${p.adult ? ' <span class="badge">อนุญาตเนื้อหาผู้ใหญ่</span>' : ''}</b><small>${esc(p.desc)}</small></span>${tags}</summary><div class="pb">${body}</div></details>`;
 }
 function rolesHTML() {
   const st = S.settings, avail = PROVIDERS.filter(provAvailable);
@@ -6449,7 +6508,7 @@ const AI_PICKS_BUILTIN = {
     {cat: 'value', prov: 'deepseek', model: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', cost: 'low', why: 'Arena ยกให้เป็นตัวคุ้มค่าของหมวดเขียนสร้างสรรค์ ฝีมือดีในราคาถูกมาก เหมาะเล่นยาวทุกวัน'},
     {cat: 'adult', prov: 'xai', model: 'grok-4.7', name: 'Grok 4.7', cost: 'low', why: 'รุ่นใหม่สุดของ xAI ฉลาด ราคาไม่แพง และเงื่อนไขของ xAI ยอมรับเนื้อหาผู้ใหญ่',
       alt: [{prov: 'novelai', model: 'glm-4-6', name: 'NovelAI · GLM 4.6'}]},
-    {cat: 'research', prov: 'gemini', model: 'gemini-3.5-flash-lite', name: 'Gemini ค้นด้วย Google', cost: 'free', why: 'ค้นข้อมูลอนิเมะและตัวละครผ่าน Google Search ได้ดีและเร็ว ถ้าโควตาหมดแอปจะลองรุ่นอื่นให้เอง'}
+    {cat: 'research', prov: 'gemini', model: 'gemini-3.5-flash-lite', name: 'Gemini ค้นด้วย Google', cost: 'free', why: 'ค้นข้อมูลอนิเมะและตัวละครผ่าน Google Search ได้ดีและเร็ว บัญชีฟรีค้นเว็บได้จำกัด ถ้าค้นไม่ได้แอปจะลองรุ่นอื่น แล้วใช้ความรู้ของ AI กับฐานข้อมูล AniList แทน'}
   ],
   retired: [],
   sources: [
@@ -6513,10 +6572,11 @@ function pickPolicy(p) {
   if (p.adultCap) return '<span class="badge">18+ ได้แค่ระดับชี้นำ</span>';
   return '<span class="badge">18+ ขึ้นกับรุ่นปลายทาง</span>';
 }
+const modelSet = (p, c, k) => str(c[k]).trim() || str(k === 'model' ? p.def : p.search ? p.searchDef || '' : '');
 function picksHTML() {
   const P = picksData(), age = picksAge(P), rs = provFor('research'), canUp = !IN_CLAUDE && !!rs.search && provReady(rs);
   const mine = [];
-  for (const x of pArr(P.retired)) { const p = provById(x.prov), c = p && S.settings.providers[p.id]; if (c && (str(c.model).trim() === x.model || str(c.searchModel).trim() === x.model)) mine.push(x); }
+  for (const x of pArr(P.retired)) { const p = provById(x.prov), c = p && S.settings.providers[p.id]; if (c && (modelSet(p, c, 'model') === x.model || modelSet(p, c, 'searchModel') === x.model)) mine.push(x); }
   const card = (pk, i) => {
     const p = provById(pk.prov), [lab, ic] = PICK_CATS[pk.cat], use = pickInUse(pk, pk.cat);
     return `<div class="aipk" role="listitem"><div class="pk-h">${icon(ic, 'sm')}<span>${esc(lab)}</span>${pk.cost ? `<em class="pk-c ${pk.cost}">${esc(PICK_COST[pk.cost])}</em>` : ''}</div>
@@ -7571,7 +7631,9 @@ async function testProv(id) {
   if (!provReady(p)) { const c = pcfg(id); setStat(p.kind === 'sample' ? 'ยังเชื่อมต่อ Claude ในตัวไม่ได้' : !provBase(p) ? 'ใส่ Base URL ก่อน' : (!p.noKey && !str(c.key).trim()) ? 'ใส่คีย์ก่อน' : 'ใส่ชื่อโมเดลก่อน (กด "เลือกโมเดล")', 'bad'); return; }
   setStat('กำลังทดสอบ…', '');
   try {
-    const res = await generate({prov: p, model: modelOf(p), system: 'This is a connection test. Reply with one short Thai word only.', messages: [{role: 'user', content: 'ตอบคำว่า "พร้อม" คำเดียว'}], stream: false, maxTokens: 60});
+    const mine = str(pcfg(id).model).trim();
+    const res = await generate({prov: p, model: mine ? modelOf(p) : undefined, system: 'This is a connection test. Reply with one short Thai word only.', messages: [{role: 'user', content: 'ตอบคำว่า "พร้อม" คำเดียว'}], stream: false, maxTokens: 60});
+    const pm = $('#pm-' + id); if (pm && pm.value !== str(pcfg(id).model)) pm.value = str(pcfg(id).model);
     setStat('เชื่อมต่อสำเร็จ · ' + (p.kind === 'sample' ? 'Claude' : modelOf(p)) + ' ตอบว่า "' + plain(res.text).slice(0, 30) + '"', 'ok');
   } catch (e) { setStat(e.message + (e.detail ? ' · ' + str(e.detail).slice(0, 200) : ''), 'bad'); }
 }
@@ -7581,7 +7643,7 @@ async function pickModel(id) {
   let list = tmp.models[id] || p.models.slice();
   const draw = () => {
     const q = ($('#mp-q', s.el).value || '').toLowerCase(), cur = c.model || p.def;
-    $('#mp-list', s.el).innerHTML = list.filter(m => !q || m.toLowerCase().includes(q)).slice(0, 500).map(m => `<button data-m="${esc(m)}" class="${m === cur ? 'on' : ''}">${esc(m)}</button>`).join('') || '<p class="hint">ไม่พบโมเดล</p>';
+    $('#mp-list', s.el).innerHTML = list.filter(m => !q || m.toLowerCase().includes(q)).slice(0, 500).map(m => `<button data-m="${esc(m)}" class="${m === cur ? 'on' : ''}">${esc(m)}${gemTag(p, m)}</button>`).join('') || '<p class="hint">ไม่พบโมเดล</p>';
   };
   draw();
   $('#mp-q', s.el).addEventListener('input', draw);
@@ -7813,7 +7875,7 @@ const ACT = {
   },
   'key-eye': a => { const i = document.getElementById(a.dataset.id); if (i) i.type = i.type === 'password' ? 'text' : 'password'; },
   'pick-use': a => { const pk = picksData().picks[+a.dataset.i]; if (!pk) return; const alt = a.dataset.a != null ? pArr(pk.alt)[+a.dataset.a] : null; pickApply(alt ? {...alt, cat: pk.cat} : pk, pk.cat); },
-  'pick-retire': a => { const p = provById(a.dataset.p); if (!p) return; const c = pcfg(p.id); for (const k of ['model', 'searchModel']) if (str(c[k]).trim() === a.dataset.m) c[k] = a.dataset.u; saveSettings(); render(); toast('เปลี่ยนเป็น ' + a.dataset.u + ' แล้ว'); },
+  'pick-retire': a => { const p = provById(a.dataset.p); if (!p) return; const c = pcfg(p.id); for (const k of ['model', 'searchModel']) if (modelSet(p, c, k) === a.dataset.m) c[k] = a.dataset.u; saveSettings(); render(); toast('เปลี่ยนเป็น ' + a.dataset.u + ' แล้ว'); },
   'picks-update': () => picksUpdate(false),
   'picks-reset': () => { S.settings.aiPicks = null; saveSettings(); paintPicks(); toast('กลับไปใช้ข้อมูลในตัวแอปแล้ว'); },
   'acct': () => acctSheet(),
