@@ -470,6 +470,18 @@ body.novel .chat .m.u .bd .q{color:var(--ink)}
 .gate{display:grid;justify-items:center;text-align:center;gap:8px;padding:10px 0}
 .gate .ic{width:46px;height:46px;color:var(--acc)}
 .gate .mascot{width:110px;height:110px}
+.cw{display:grid;gap:12px;margin-top:6px}
+.cw-card{border:1px solid var(--line);border-radius:18px;padding:14px;background:var(--bg2)}
+.cw-card.on{border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+.cw-card .hint{margin:4px 0 10px}
+.cw-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:16px}
+.cw-steps{margin:0 0 10px;padding-left:22px;display:grid;gap:12px;font-size:15px;line-height:1.5}
+.cw-steps li>span{display:block;margin-bottom:8px}
+.cw-key{display:flex;gap:8px}.cw-key input{flex:1;min-width:0}
+.cw-chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.5;margin:4px 0 10px}.cw-chk input{margin-top:3px;width:18px;height:18px;flex:none}
+.cw .stat:empty{display:none}.cw .stat{margin:0 0 10px;font-size:14px;line-height:1.5}
+.btn.wide{width:100%}
+.cw-why{font-size:14px;color:var(--mut);line-height:1.6;padding:0 4px}.cw-why summary{cursor:pointer;min-height:32px}
 .steps{display:grid;gap:10px;margin:14px 0 0;padding:0;list-style:none;counter-reset:s}
 .steps li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start;padding:12px;border-radius:16px;background:var(--bg3);counter-increment:s}
 .steps li::before{content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--grad);color:#fff;font-weight:700}
@@ -875,7 +887,7 @@ const now = () => Date.now();
 const clone = o => JSON.parse(JSON.stringify(o));
 const IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');
 const FINE = !!(window.matchMedia && matchMedia('(pointer:fine)').matches);
-const VERSION = '7.0.2';
+const VERSION = '7.1';
 const icon = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const mascot = (cls = '') => `<svg class="mascot ${cls}" viewBox="0 0 120 120" aria-hidden="true"><use href="#i-mascot"/></svg>`;
 const thDigits = s => str(s).replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50));
@@ -1178,6 +1190,8 @@ function gemQuota(m, raw, model) {
   if (/spend/i.test(all)) return {t: 'ใช้จ่ายถึงเพดานต่อ 10 นาทีของบัญชี Google แล้ว รอสักครู่แล้วลองใหม่', sub: 'spend'};
   return {t: `ส่งถี่เกินโควตาต่อนาทีของ Gemini ${sec ? 'รออีกราว ' + Math.max(1, Math.ceil(sec)) + ' วินาที' : 'รอราว 1 นาที'} แล้วลองใหม่ หรือเปลี่ยนรุ่นในหน้าตั้งค่า เพราะแต่ละรุ่นมีโควตาแยกกัน`, sub: 'minute'};
 }
+const gemSkip = (m, sub) => { (tmp.gemSkip || (tmp.gemSkip = {}))[m] = sub === 'day' ? (ptMidnightAt() || now() + 3600e3) : now() + 60e3; };
+const gemSkipped = m => !!(tmp.gemSkip && tmp.gemSkip[m] > now());
 function creditMsg(p) {
   if (p && p.kind === 'gemini') return 'บัญชี Google ของคีย์นี้ต้องเปิดหรือเติมเงินในส่วน Billing ของ AI Studio ก่อน หรือใช้รุ่นที่มีโควตาฟรี เช่น ' + GEM_FREE[0];
   const h = p && CREDIT_HELP[p.id];
@@ -1335,24 +1349,38 @@ async function generate(o) {
   const head = reasonish ? ({off: 256, low: 2048, medium: 6144, high: 12288, auto: 4096}[eff] || 2048) : 0;
   const call = {...o, prov, model, effort: eff, temperature: S.settings.temperature, stream: o.stream == null ? S.settings.stream : o.stream, maxTokens: (o.maxTokens || S.settings.maxTokens) + head};
   let res;
-  try { res = prov.kind === 'sample' ? await callSample(call) : await callFetch(call); }
+  const gem = prov.kind === 'gemini', auto = gem && !o.model && !prov.baseEdit;
+  let first = model;
+  if (auto && gemSkipped(model)) { const alt = GEM_FREE.find(x => x !== model && !gemSkipped(x)); if (alt) first = alt; }
+  try {
+    res = prov.kind === 'sample' ? await callSample(call) : await callFetch(first === model ? call : {...call, model: first});
+    if (first !== model) res.model = first;
+  }
   catch (e) {
-    const gem = prov.kind === 'gemini', gone = modelGone(e), nofree = gem && !!e && e.sub === 'nofree', busy = gem && !!e && e.sub === 'busy';
-    if (o.model || prov.baseEdit || (!gone && !nofree && !busy)) throw e;
+    const failed = first, sub = e && e.sub, gone = modelGone(e), nofree = gem && sub === 'nofree', busy = gem && sub === 'busy', quota = gem && (sub === 'day' || sub === 'minute');
+    if (quota) gemSkip(failed, sub);
+    if (!auto && !(gone && !o.model && !prov.baseEdit)) throw e;
+    if (!gone && !nofree && !busy && !quota) throw e;
     const def = prov.def ? fixModel(prov, prov.def) : '';
-    const cands = [...new Set(nofree || busy ? GEM_FREE : [def, ...(gem ? GEM_FREE : [])])].filter(x => x && x !== model).slice(0, 2);
+    const cands = [...new Set(nofree || busy || quota ? GEM_FREE : [def, ...(gem ? GEM_FREE : [])])].filter(x => x && x !== failed && !(gem && gemSkipped(x))).slice(0, 2);
     let used = '';
     for (const alt of cands) {
       try { res = await callFetch({...call, model: alt, busyTries: 1}); used = alt; break; }
-      catch (e2) { if ((e2 && e2.name === 'AbortError') || !(modelGone(e2) || (e2 && (e2.sub === 'nofree' || e2.sub === 'busy')))) throw e2; }
+      catch (e2) {
+        const s2 = e2 && e2.sub;
+        if (gem && (s2 === 'day' || s2 === 'minute')) gemSkip(alt, s2);
+        if ((e2 && e2.name === 'AbortError') || !(modelGone(e2) || ['nofree', 'busy', 'day', 'minute'].includes(s2))) throw e2;
+      }
     }
     if (!used) throw e;
     res.model = used;
-    if (busy) { if (!tmp.busyNoted) { tmp.busyNoted = true; toast(`ตอนนี้ ${model} มีคนใช้เยอะ แอปเลยให้ ${used} ตอบแทนชั่วคราว`, 6000); } }
-    else {
+    if (busy || quota) {
+      const k = busy ? 'busy' : sub, seen = tmp.noted || (tmp.noted = {});
+      if (!seen[k]) { seen[k] = 1; toast(busy ? `ตอนนี้ ${failed} มีคนใช้เยอะ แอปเลยให้ ${used} ตอบแทนชั่วคราว` : sub === 'day' ? `โควตาฟรีวันนี้ของ ${failed} หมดแล้ว แอปสลับไปใช้ ${used} ให้ (แต่ละรุ่นมีโควตาแยกกัน)` : `${failed} ถูกใช้ถี่เกินโควตาต่อนาที แอปให้ ${used} ตอบแทนชั่วคราว`, 6000); }
+    } else {
       const c = pcfg(prov.id), keep = used === def ? '' : used;
       if (str(c.model).trim() !== keep) { c.model = keep; saveSettings(); }
-      toast(nofree ? `รุ่น ${model} ต้องเปิดการชำระเงินก่อน เลยสลับไปใช้ ${used} ที่ใช้ฟรีได้ให้แล้ว` : `รุ่น ${model} ใช้ไม่ได้แล้ว (ผู้ให้บริการอาจปลดรุ่นนี้) เปลี่ยนไปใช้ ${used} ให้อัตโนมัติ`, 7000);
+      toast(nofree ? `รุ่น ${failed} ต้องเปิดการชำระเงินก่อน เลยสลับไปใช้ ${used} ที่ใช้ฟรีได้ให้แล้ว` : `รุ่น ${failed} ใช้ไม่ได้แล้ว (ผู้ให้บริการอาจปลดรุ่นนี้) เปลี่ยนไปใช้ ${used} ให้อัตโนมัติ`, 7000);
     }
   }
   const reason = res.blocked || res.finish;
@@ -3756,10 +3784,79 @@ function ageGate(onOk, onCancel) {
     else if (onCancel) onCancel();
   });
 }
+/* ================= เชื่อม AI แบบง่าย: ทางที่ผู้เล่นไม่ต้องเสียเงิน ================= */
+const CLAUDE_APP_URL = 'https://claude.ai/artifact/D1mB4Rm84j1QcbY4bSb9mP'; /* นิมิตเวอร์ชันที่เปิดใน Claude ใช้โควตาบัญชี Claude ของผู้เล่น */
+const PAID_PROVS = new Set(['openai', 'anthropic', 'xai', 'deepseek', 'openrouter', 'novelai', 'featherless']);
+function connectWizard() {
+  if (IN_CLAUDE) { toast('ตอนนี้เปิดอยู่ใน Claude ใช้ Claude ในตัวได้เลย ไม่ต้องตั้งค่าอะไร', 5000); return; }
+  const gc = pcfg('gemini'), ad = provById(S.settings.adultProvider);
+  const adPaid = !!(ad && PAID_PROVS.has(ad.id));
+  const s = sheet(`<div class="gate">${mascot()}<h3>เชื่อม AI เพื่อเริ่มเล่น<span class="jp">接続</span></h3><p class="mut">นิมิตเล่นฟรี โดยใช้ AI จากบัญชีของคุณเอง เลือกทางที่สะดวกได้เลย</p></div>
+  <div class="cw">
+    <section class="cw-card on" aria-labelledby="cw-g">
+      <div class="cw-h"><b id="cw-g">บัญชี Google · Gemini</b><span class="badge g">ฟรี · แนะนำ</span></div>
+      <p class="hint">ไม่ต้องผูกบัตร ใช้ได้ทุกฟีเจอร์ของเว็บนี้ มีโควตาฟรีทุกวัน</p>
+      <ol class="cw-steps">
+        <li><span>เปิดหน้าของ Google ล็อกอิน กด <b>Create API key</b> แล้วกดคัดลอกคีย์</span><a class="btn sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">${icon('link', 'sm')}เปิดหน้าสร้างคีย์</a></li>
+        <li><span>กลับมาที่หน้านี้ แล้ววางคีย์</span><div class="cw-key"><input type="password" id="cw-key" placeholder="วางคีย์ที่นี่" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="คีย์ Gemini" value="${esc(gc.key || '')}"><button class="btn sm" data-x="paste">วาง</button></div></li>
+        <li><span>กดปุ่มเชื่อมต่อ แอปจะทดสอบให้เอง</span></li>
+      </ol>
+      ${adPaid ? `<label class="cw-chk"><input type="checkbox" id="cw-ad" checked><span>ให้เรื่อง 18+ ใช้ Gemini ด้วย (ตอนนี้ตั้งไว้ที่ ${esc(ad.name)} ซึ่งต้องเติมเงินก่อน)</span></label>` : ''}
+      <p class="stat" id="cw-st" role="status" aria-live="polite"></p>
+      <button class="btn pri wide" data-x="gem">เชื่อมต่อ Gemini</button>
+    </section>
+    <section class="cw-card" aria-labelledby="cw-c">
+      <div class="cw-h"><b id="cw-c">บัญชี Claude</b><span class="badge">ไม่ต้องใช้คีย์</span></div>
+      <p class="hint">เปิดนิมิตผ่าน Claude แล้วล็อกอิน ใช้โควตาจากบัญชี Claude ของคุณเอง ทั้งแบบฟรีและแบบเสียเงิน แต่ในนั้นค้นเว็บและระบบชุมชนใช้ไม่ได้ และตัวละครแยกจากหน้านี้</p>
+      <a class="btn wide" href="${CLAUDE_APP_URL}" target="_blank" rel="noopener">เปิดนิมิตใน Claude</a>
+    </section>
+    <section class="cw-card" aria-labelledby="cw-o">
+      <div class="cw-h"><b id="cw-o">มีคีย์ของเจ้าอื่นอยู่แล้ว</b></div>
+      <p class="hint">ChatGPT (OpenAI), Claude API, Grok และ DeepSeek ต้องเติมเงินที่เว็บของเจ้านั้นก่อน แพ็กเกจรายเดือนอย่าง ChatGPT Plus ยังเอามาใช้กับเว็บอื่นไม่ได้</p>
+      <button class="btn wide" data-x="cfg">ไปหน้าตั้งค่า AI</button>
+    </section>
+    <details class="cw-why"><summary>ทำไมต้องเชื่อม AI</summary><p>AI ทุกเจ้าคิดค่าใช้งานทุกครั้งที่ตอบ เว็บอย่าง Khui AI จ่ายค่า AI แทนผู้เล่นแล้วขายเหรียญ ส่วนนิมิตเป็นเว็บฟรี ผู้เล่นจึงใช้โควตาจากบัญชี AI ของตัวเอง Google กับ Claude มีโควตาให้ใช้ฟรีทุกวัน เจ้าอื่นต้องเติมเงินที่เว็บของเจ้านั้น คีย์ของคุณเก็บอยู่ในเครื่องนี้เท่านั้น และส่งตรงไปที่ผู้ให้บริการ AI</p></details>
+  </div>`, {onClose: () => render()});
+  const st = $('#cw-st', s.el), inp = $('#cw-key', s.el);
+  const say = (t, cls) => { st.className = 'stat' + (cls ? ' ' + cls : ''); st.textContent = t; };
+  inp.addEventListener('input', () => say(''));
+  s.el.addEventListener('click', async e => {
+    const b = e.target.closest('[data-x]'); if (!b) return;
+    const x = b.dataset.x;
+    if (x === 'cfg') { s.close(); go('config'); return; }
+    if (x === 'done') { s.close(); if (route.name !== 'home') go('home'); return; }
+    if (x === 'paste') {
+      try { const t = str(await navigator.clipboard.readText()).trim(); if (t) { inp.value = t; say(''); } else say('ในคลิปบอร์ดยังไม่มีคีย์ กลับไปกดคัดลอกที่หน้า Google ก่อน', 'bad'); }
+      catch (er) { say('เบราว์เซอร์ไม่ให้แอปอ่านคลิปบอร์ด กดค้างในช่องแล้วเลือกวางแทน', 'bad'); inp.focus(); }
+      return;
+    }
+    if (x !== 'gem' || b.disabled) return;
+    const key = str(inp.value).replace(/\s+/g, '');
+    if (!key) { say('วางคีย์ก่อนกดเชื่อมต่อ', 'bad'); inp.focus(); return; }
+    const c = pcfg('gemini'); c.key = key; await saveSettings(true);
+    b.disabled = true; say('กำลังทดสอบการเชื่อมต่อ…');
+    try {
+      const g = provById('gemini');
+      const res = await generate({prov: g, system: 'This is a connection test. Reply with one short Thai word only.', messages: [{role: 'user', content: 'ตอบคำว่า "พร้อม" คำเดียว'}], stream: false, maxTokens: 60});
+      S.settings.provider = 'gemini';
+      const rsId = S.settings.researchProvider;
+      if (!rsId || PAID_PROVS.has(rsId) || !provReady(provById(rsId))) S.settings.researchProvider = 'gemini';
+      const chk = $('#cw-ad', s.el);
+      if (chk && chk.checked) S.settings.adultProvider = '';
+      await saveSettings(true);
+      tmp.testStat = Object.assign(tmp.testStat || {}, {gemini: {t: 'เชื่อมต่อสำเร็จ · ' + (res.model || modelOf(g)), cls: 'ok'}});
+      say('เชื่อมต่อสำเร็จ พร้อมเล่นแล้ว · ' + (res.model || modelOf(g)), 'ok');
+      b.textContent = 'เริ่มเล่น'; b.dataset.x = 'done'; b.disabled = false;
+    } catch (er) {
+      say((er && er.message) || 'เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง', 'bad');
+      b.disabled = false;
+    }
+  });
+}
 function needSetup() {
   const p = activeProv();
   if (IN_CLAUDE && p.kind === 'sample' && !sampleApi) { toast(tmp.sampleChecked ? 'หน้านี้ใช้ Claude ในตัวไม่ได้ เปิดแอปจากลิงก์เว็บของคุณแล้วใส่คีย์ AI' : 'กำลังเชื่อมต่อ Claude ในตัว ลองอีกครั้งในอีกสักครู่', 4000); return; }
-  sheet(`<div class="gate">${mascot()}<h3>ยังไม่ได้เชื่อมต่อ AI</h3><p class="mut">ใส่คีย์ AI ในหน้าตั้งค่าก่อน (Gemini สมัครฟรี) ข้อความที่พิมพ์ไว้ไม่หาย</p></div><div class="acts"><button class="btn" data-close>ไว้ทีหลัง</button><a class="btn pri" href="#config" data-close>ไปตั้งค่า AI</a></div>`);
+  sheet(`<div class="gate">${mascot()}<h3>ยังไม่ได้เชื่อมต่อ AI</h3><p class="mut">เชื่อมบัญชี Google ฟรีก่อน แล้วค่อยส่งข้อความ ข้อความที่พิมพ์ไว้ไม่หาย</p></div><div class="acts"><button class="btn" data-close>ไว้ทีหลัง</button><button class="btn pri" data-close data-act="connect">เชื่อม AI ฟรี</button></div>`);
 }
 function pickImage(cb) {
   const inp = $('#file-img'); inp.value = '';
@@ -3944,7 +4041,7 @@ function setupNotes() {
   if (!provReady(p)) {
     if (IN_CLAUDE && p.kind === 'sample' && !tmp.sampleChecked) out.push(`<div class="note soft">${icon('plug')}<span class="grow">กำลังเชื่อมต่อ Claude ในตัว…</span></div>`);
     else if (IN_CLAUDE && p.kind === 'sample') out.push(`<div class="note">${icon('info')}<span class="grow">ใช้ Claude ในหน้านี้ไม่ได้ ลองเปิดจากเว็บของคุณเองแล้วใส่คีย์ AI</span><a class="btn sm" href="#config">ตั้งค่า</a></div>`);
-    else out.push(`<div class="note">${icon('key')}<span class="grow"><b>ยังไม่ได้เชื่อมต่อ AI</b><br>ใส่คีย์ AI ก่อนเริ่มเล่น (Gemini สมัครฟรี)</span><a class="btn sm pri" href="#config">ตั้งค่า AI</a></div>`);
+    else out.push(`<div class="note">${icon('key')}<span class="grow"><b>ยังไม่ได้เชื่อมต่อ AI</b><br>เชื่อมบัญชี Google ฟรีก่อนเริ่มเล่น ใช้เวลาไม่กี่นาที</span><button class="btn sm pri" data-act="connect">เชื่อม AI ฟรี</button></div>`);
   }
   if (DB.mode !== 'idb') out.push(`<div class="note soft">${icon('info')}<span class="grow">เบราว์เซอร์นี้เก็บข้อมูลได้ไม่ถาวร${DB.mode === 'mem' ? ' ข้อมูลจะหายเมื่อปิดหน้า' : ''} อย่าลืมสำรองข้อมูลในหน้าตั้งค่า</span></div>`);
   return out.join('');
@@ -4484,16 +4581,18 @@ function onboard() {
   const s = sheet(`<div class="gate">${mascot()}<h3>ยินดีต้อนรับสู่นิมิต<span class="jp">夢見る物語</span></h3><p class="mut">โรลเพลย์สไตล์อนิเมะ สร้างตัวละครเอง เลือก AI เองได้</p></div>
     <ol class="steps">
       <li><div><b>ตั้งชื่อของคุณ</b><p>ตัวละครจะเรียกคุณด้วยชื่อนี้ เปลี่ยนได้ที่เมนู "ตัวฉัน"</p><input type="text" id="ob-name" value="${esc(p.name === 'ผู้เล่น' ? '' : p.name)}" placeholder="ชื่อของคุณ" autocomplete="nickname"></div></li>
-      <li><div><b>เชื่อมต่อ AI</b><p>${IN_CLAUDE ? 'ตอนนี้เปิดอยู่ใน Claude ใช้ "Claude ในตัว" ได้ทันที' : 'ใส่คีย์ AI ในหน้าตั้งค่า (Gemini สมัครฟรี) คีย์อยู่ในเครื่องคุณเท่านั้น'}</p>${ready ? '<span class="badge c">พร้อมแล้ว</span>' : ''}</div></li>
+      <li><div><b>เชื่อมต่อ AI</b><p>${IN_CLAUDE ? 'ตอนนี้เปิดอยู่ใน Claude ใช้ "Claude ในตัว" ได้ทันที' : 'เชื่อมบัญชี Google ฟรี ไม่ต้องผูกบัตร หรือเปิดนิมิตผ่าน Claude ก็ได้'}</p>${ready ? '<span class="badge c">พร้อมแล้ว</span>' : ''}</div></li>
       <li><div><b>เลือกตัวละครหรือจักรวาล แล้วกด "เริ่มเรื่องใหม่"</b><p>หรือกด + สร้าง เพื่อปั้นตัวละครและจักรวาลของคุณเอง หรือดึงตัวละครจากอนิเมะเรื่องโปรด</p></div></li>
     </ol>
-    <div class="acts">${ready ? '' : '<button class="btn" data-x="cfg">ตั้งค่า AI ก่อน</button>'}<button class="btn pri" data-x="go">เริ่มเลย</button></div>`,
+    <div class="acts">${ready ? '' : '<button class="btn" data-x="cfg">เชื่อม AI ฟรี</button>'}<button class="btn pri" data-x="go">เริ่มเลย</button></div>`,
     {onClose: () => finish('', null)});
   s.el.addEventListener('click', e => {
     const b = e.target.closest('[data-x]'); if (!b) return;
     const name = $('#ob-name', s.el).value;
-    finish(name, b.dataset.x === 'cfg' ? 'config' : null);
+    const wiz = b.dataset.x === 'cfg';
+    finish(name, null);
     s.el.remove();
+    if (wiz) setTimeout(connectWizard, 60);
   });
 }
 /* ================= views: research studio ================= */
@@ -5643,7 +5742,7 @@ function messagesHTML(chat) {
   }
   if (msgs.length <= 1 && !tmp.gen) h += `<div class="note soft" style="margin:0">${icon('info')}<span class="grow" style="font-size:14px">เคล็ดลับ: ท่าทางใส่ใน *ดอกจัน* คำพูดใส่ใน "เครื่องหมายคำพูด" · กดส่งตอนช่องว่าง = ให้เรื่องเดินต่อ · หลอดไฟ = ไอเดียการตอบ · สายฟ้า = ทอยเต๋า ให้ AI พิมพ์แทน เปิดปมใหม่ และคำสั่งพาเรื่องไปต่อ · เมนู ⋯ > จังหวะเรื่อง = เลือกให้เรื่องชิลหรือระทึก${bondTargets(chat, st).length ? ' · หลอดใต้หัวแชท = ความสัมพันธ์ ขยับตามสิ่งที่คุณทำ แตะเพื่อดูรายละเอียด' : ''}</span></div>`;
   const err = tmp.errors.get(chat.id);
-  if (err) h += `<div class="errc" role="alert"><b>ตอบไม่สำเร็จ</b>${esc(err.msg)}${err.detail ? `<details><summary>รายละเอียด</summary>${esc(err.detail)}</details>` : ''}<div class="row"><button class="btn sm pri" data-act="retry">${icon('refresh')}ลองใหม่</button><a class="btn sm" href="#config">ตั้งค่า AI</a><button class="btn sm" data-act="dismiss-err">ปิด</button></div></div>`;
+  if (err) h += `<div class="errc" role="alert"><b>ตอบไม่สำเร็จ</b>${esc(err.msg)}${err.detail ? `<details><summary>รายละเอียด</summary>${esc(err.detail)}</details>` : ''}<div class="row"><button class="btn sm pri" data-act="retry">${icon('refresh')}ลองใหม่</button>${!IN_CLAUDE && ['credit', 'nofree'].includes(err.sub) ? '<button class="btn sm" data-act="connect">เชื่อม AI ฟรี</button>' : ''}<a class="btn sm" href="#config">ตั้งค่า AI</a><button class="btn sm" data-act="dismiss-err">ปิด</button></div></div>`;
   if (tmp.memBusy.has(chat.id)) h += `<div class="memo">${icon('bookmark')}กำลังอัปเดตความจำของเรื่อง…</div>`;
   return h;
 }
@@ -5792,7 +5891,7 @@ async function runGen(chatId, mode, extra) {
       console.warn(e);
       const last = msgs[msgs.length - 1];
       const retry = ['regen', 'continue', 'impersonate'].includes(mode) ? mode : (!msgs.length ? 'greet' : (last.role === 'user' ? 'reply' : 'next'));
-      tmp.errors.set(chatId, {msg: e.message || String(e), detail: e.detail || '', mode: retry, extra});
+      tmp.errors.set(chatId, {msg: e.message || String(e), detail: e.detail || '', sub: (e && e.sub) || '', mode: retry, extra});
     }
   } finally {
     if (tmp.gen && tmp.gen.ctl === ctl) tmp.gen = null;
@@ -7549,6 +7648,7 @@ function viewConfig() {
   const sw = (k, label, hint, dis) => `<label class="sw"><span class="swt"><b>${label}</b>${hint ? `<span class="hint">${hint}</span>` : ''}</span><input type="checkbox" data-s="${k}" data-t="bool" ${st[k] ? 'checked' : ''} ${dis ? 'disabled' : ''}><span class="tg"></span></label>`;
   return `<header class="top"><h1 style="padding-left:6px">ตั้งค่า<span class="jp">設定</span></h1></header><div class="wrap narrow" style="padding-top:16px">
   ${IN_CLAUDE ? `<div class="note soft">${icon('info')}<span class="grow">ตอนนี้เปิดอยู่ใน Claude ซึ่งต่อ AI ภายนอกไม่ได้ ใช้ "Claude ในตัว" ได้เลย ถ้าจะใช้คีย์ Gemini, ChatGPT หรือเจ้าอื่น ให้เปิดจากเว็บของคุณเอง เช่น GitHub Pages</span></div>` : ''}
+  ${IN_CLAUDE ? '' : `<section class="panel cw-top"><div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">เชื่อม AI แบบง่าย</h2><p class="hint" style="margin:4px 0 0">เล่นฟรีด้วยบัญชี Google หรือบัญชี Claude ไม่ต้องเติมเงิน</p></div><button class="btn pri" data-act="connect">เชื่อม AI ฟรี</button></div></section>`}
   ${picksHTML()}
   <section class="panel"><h2>การเชื่อมต่อ AI</h2><p class="hint">ใส่คีย์ของคุณเอง โควตาเป็นไปตามบัญชีของคุณ คีย์อยู่ในเบราว์เซอร์นี้และส่งตรงถึงผู้ให้บริการเท่านั้น แยก AI สำหรับเรื่อง 18+ และการหาข้อมูลได้ที่ "บทบาทของ AI" ด้านล่าง</p>
     ${PROVIDERS.filter(provAvailable).map(p => provHTML(p, ap)).join('')}</section>
@@ -7916,6 +8016,7 @@ const ACT = {
   'cg-rules': async () => { try { await navigator.clipboard.writeText(FIRESTORE_RULES); toast('คัดลอกกฎแล้ว ไปวางในแท็บ Rules ของ Firestore'); } catch (e) { showText('กฎความปลอดภัยของ Firestore', FIRESTORE_RULES); } },
   'cg-test': () => { const v = ($('#cg-cfg') || {}).value || ''; if (!parseCfg(v)) { toast('ค่าที่วางยังไม่ถูกต้อง ต้องมี apiKey และ projectId', 5000); return; } try { localStorage.setItem('nimit.cloudcfg', v); } catch (e) { /* ignore */ } toast('บันทึกแล้ว กำลังเปิดเว็บใหม่'); setTimeout(() => location.reload(), 700); },
   'cg-clear': () => { try { localStorage.removeItem('nimit.cloudcfg'); } catch (e) { /* ignore */ } toast('ล้างค่าแล้ว'); setTimeout(() => location.reload(), 500); },
+  'connect': () => connectWizard(),
   'use-prov': a => { S.settings.provider = a.dataset.id; saveSettings(); render(); toast('ใช้ ' + provById(a.dataset.id).name + ' เป็น AI หลักแล้ว'); },
   'use-adult': a => { S.settings.adultProvider = a.dataset.id; saveSettings(); render(); toast('เรื่อง 18+ จะใช้ ' + provById(a.dataset.id).name); },
   'use-research': a => { S.settings.researchProvider = a.dataset.id; saveSettings(); render(); toast('ใช้ ' + provById(a.dataset.id).name + ' ดึงข้อมูลต้นฉบับ'); },
